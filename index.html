@@ -1,0 +1,554 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Control de mensualidades para academias</title>
+<meta name="claude:search" content="Landing de una app en desarrollo para controlar mensualidades en academias de baile, gimnasios chicos y escuelas de natación. Tiene una bola de espejos interactiva que cambia de forma según el rubro, una demo de la lista de pagos y la oferta de acceso fundador.">
+<meta name="description" content="Mira quién pagó, quién falta y envía el recordatorio por WhatsApp. Para academias de baile, gimnasios chicos y escuelas de natación. En desarrollo: primer mes gratis para todos y 50% de descuento por 6 meses para los 15 primeros.">
+<meta name="theme-color" content="#1d0716">
+
+<!-- GoatCounter (cuenta renderedco). Eventos:
+     cuotas-dm            tocó un botón para escribir por Instagram
+     cuotas-demo          usó la demo (una vez por visita)
+     cuotas-rubro-XXX     eligió otro rubro -->
+<script data-goatcounter="https://renderedco.goatcounter.com/count" async src="https://gc.zgo.at/count.js"></script>
+
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Figtree:wght@400;500;600;700&family=Unbounded:wght@400;500;600&display=swap">
+
+<style>
+/* Registrar los colores permite que cambien con una transición suave */
+@property --fondo  { syntax:"<color>"; inherits:true; initial-value:#1d0716 }
+@property --panel  { syntax:"<color>"; inherits:true; initial-value:#2e0f24 }
+@property --linea  { syntax:"<color>"; inherits:true; initial-value:#55283f }
+@property --suave  { syntax:"<color>"; inherits:true; initial-value:#d9b3bd }
+@property --acento { syntax:"<color>"; inherits:true; initial-value:#ff5c93 }
+@property --claro  { syntax:"<color>"; inherits:true; initial-value:#ffdcc8 }
+
+/* Una paleta por rubro */
+:root {
+  color-scheme:dark;
+  --fondo:#1d0716; --panel:#2e0f24; --linea:#55283f; --suave:#d9b3bd; --acento:#ff5c93; --claro:#ffdcc8;
+  --texto:#fff5f0;
+  --titulo:Unbounded, "Trebuchet MS", sans-serif;
+  transition:--fondo .8s, --panel .8s, --linea .8s, --suave .8s, --acento .8s, --claro .8s;
+}
+:root[data-rubro=gimnasio] { --fondo:#17130f; --panel:#292119; --linea:#4d4032; --suave:#cfc0ae; --acento:#ff8a3c; --claro:#ffe2a8 }
+:root[data-rubro=natacion] { --fondo:#03202f; --panel:#083345; --linea:#1c5469; --suave:#a9cfdb; --acento:#ff7a6b; --claro:#c3f3f2 }
+
+* { box-sizing:border-box; min-width:0 }
+html { scroll-behavior:smooth }
+body { margin:0; background:var(--fondo); color:var(--texto); font:17px/1.55 Figtree, system-ui, sans-serif; overflow-x:clip }
+h1, h2 { font-family:var(--titulo); font-weight:500; letter-spacing:-.035em; line-height:1.1; margin:0; text-wrap:balance }
+h2 { font-size:clamp(27px, 3.7vw, 48px) }
+p { margin:0 }
+button { font:inherit; color:inherit; cursor:pointer }
+:focus-visible { outline:3px solid var(--acento); outline-offset:3px }
+.ancho { width:min(1200px, 100% - 40px); margin-inline:auto }
+.bajada { color:var(--suave); max-width:36em }
+
+/* ---------- Botones ---------- */
+.boton { display:inline-flex; align-items:center; justify-content:center; min-height:56px; padding:12px 28px; border-radius:99px;
+         background:var(--claro); color:#1c0b14; font-weight:700; text-decoration:none; text-align:center }
+.boton:hover { background:#fff }
+.nota { font-size:15px; color:var(--suave) }
+
+/* ---------- Portada ---------- */
+.portada { position:relative; min-height:min(100svh, 880px); display:flex; flex-direction:column; overflow:hidden }
+#objeto { position:absolute; inset:0; width:100%; height:100%; touch-action:pan-y; cursor:grab }
+#objeto:active { cursor:grabbing }
+nav { position:relative; display:flex; align-items:center; justify-content:space-between; padding-block:22px; pointer-events:none }
+nav a { pointer-events:auto; text-decoration:none; color:var(--texto) }
+.marca { font-family:var(--titulo); font-size:16px; letter-spacing:-.03em }
+.ir { font-weight:600; font-size:15px; padding:10px 18px; border-radius:99px; border:1px solid var(--linea); background:var(--panel) }
+.portada .texto { position:relative; flex:1; display:flex; flex-direction:column; justify-content:center; align-items:flex-start; gap:24px; padding-block:24px 56px; pointer-events:none }
+.portada .texto a, .portada .texto button { pointer-events:auto }
+h1 { font-size:clamp(33px, 4.3vw, 60px); max-width:11.5em }
+.portada .bajada { font-size:clamp(17px, 1.5vw, 20px); max-width:29em }
+.rubros { display:flex; flex-wrap:wrap; gap:4px; padding:5px; border-radius:26px; background:var(--panel); border:1px solid var(--linea) }
+.rubros button { min-height:44px; padding:8px 17px; border:0; border-radius:99px; background:none; font-weight:600; font-size:15px; color:var(--suave) }
+.rubros button[aria-pressed=true] { background:var(--texto); color:#1c0b14 }
+.accion { display:grid; gap:10px; justify-items:start }
+/* Contador junto al objeto */
+.contador { position:absolute; right:max(20px, calc(50% - 600px)); bottom:44px; width:270px; text-align:right; pointer-events:none }
+.contador b { display:block; font-family:var(--titulo); font-weight:500; font-size:22px; letter-spacing:-.03em; color:var(--acento) }
+.contador.listo b { color:var(--claro) }
+.contador span { font-size:15px; color:var(--suave) }
+#globo { position:absolute; left:0; top:0; padding:6px 13px; border-radius:99px; background:#fff; color:#1c0b14; font-weight:700; font-size:15px; white-space:nowrap; opacity:0; pointer-events:none }
+
+/* ---------- Demo ---------- */
+.demo { padding-block:clamp(72px, 10vw, 130px); display:grid; grid-template-columns:minmax(0,1fr) minmax(0,400px); gap:clamp(40px, 8vw, 120px); align-items:center }
+.demo h2 { margin-bottom:20px }
+.usos { list-style:none; margin:40px 0 0; padding:0; border-top:1px solid var(--linea) }
+.usos li { padding:20px 0; border-bottom:1px solid var(--linea) }
+.usos b { display:block; font-size:20px; margin-bottom:2px }
+.usos span { color:var(--suave) }
+.telefono { background:#0b0508; border-radius:44px; padding:11px; box-shadow:0 0 0 1px var(--linea), 0 40px 90px -20px #000 }
+.pantalla { background:#fffaf7; color:#241019; border-radius:34px; overflow:hidden; font-size:15px; line-height:1.4 }
+.cab { padding:24px 20px 18px; background:var(--claro) }
+.cab strong { display:block; font-family:var(--titulo); font-weight:500; font-size:25px; letter-spacing:-.04em; line-height:1.2 }
+.barra { height:9px; border-radius:9px; background:#0000001f; margin:14px 0 8px; overflow:hidden }
+.barra i { display:block; height:100%; border-radius:9px; background:#241019; transition:width .5s }
+.cab small { font-size:14px; display:flex; justify-content:space-between; gap:12px }
+.filtro { display:flex; gap:6px; padding:12px 14px 4px }
+.filtro button { min-height:44px; padding:0 16px; border:0; border-radius:99px; background:none; font-weight:600; color:#6d5560 }
+.filtro button[aria-pressed=true] { background:#24101912; color:#241019 }
+.lista { list-style:none; margin:0; padding:0 14px 12px; min-height:392px }
+.lista li { padding:10px 6px; border-bottom:1px solid #2410191a }
+.lista li:last-child { border:0 }
+.fila { display:flex; align-items:center; justify-content:space-between; gap:10px; min-height:44px }
+.fila b { display:block; font-size:16px }
+.fila span { color:#6d5560; font-size:14px }
+.pago { color:#0b6b4a!important; font-weight:700; white-space:nowrap }
+.fila button { min-height:44px; padding:0 16px; border-radius:99px; border:0; background:#241019; color:#fff; font-weight:600; white-space:nowrap }
+.fila button[aria-expanded=true] { background:#24101912; color:#241019 }
+.recordar { padding:8px 0 6px; display:grid; gap:10px }
+.recordar p { background:#d9f7d0; border-radius:16px 16px 4px 16px; padding:11px 14px; color:#12300f }
+.recordar button { min-height:46px; border-radius:99px; border:0; background:#0b6b4a; color:#fff; font-weight:700 }
+.recordar small { font-size:13px; color:#6d5560 }
+.vacio { padding:60px 20px!important; text-align:center; color:#6d5560 }
+.pie { margin-top:16px; text-align:center }
+
+/* ---------- Se adapta ---------- */
+.adapta { background:var(--panel); padding-block:clamp(72px, 9vw, 120px) }
+.adapta .bajada { margin:20px 0 44px }
+.opcion { display:grid; grid-template-columns:minmax(0,1.25fr) minmax(0,1.6fr) auto; gap:8px 32px; align-items:center; width:100%; padding:24px 0; text-align:left; background:none; border:0; border-top:1px solid var(--linea) }
+.opcion b { font-family:var(--titulo); font-weight:500; font-size:clamp(20px, 2.3vw, 30px); letter-spacing:-.035em; line-height:1.2 }
+.opcion span { color:var(--suave) }
+.opcion i { min-width:130px; text-align:right; font-style:normal; font-weight:600; color:var(--claro); text-decoration:underline; text-underline-offset:5px; text-decoration-thickness:1px }
+.opcion[aria-pressed=true] i { text-decoration:none; color:var(--acento) }
+.opcion.fija { border-bottom:1px solid var(--linea) }
+.limite { margin-top:36px; max-width:44em }
+
+/* ---------- Acceso fundador ---------- */
+.fundador { background:var(--claro); color:#241019; padding-block:clamp(72px, 9vw, 120px) }
+.fundador .ancho { display:grid; grid-template-columns:minmax(0,1.1fr) minmax(0,1fr); gap:clamp(36px, 7vw, 100px); align-items:end }
+.fundador .bajada, .fundador .nota { color:#4d3540 }
+.fundador .bajada { margin-top:20px }
+.precio { font-family:var(--titulo); font-weight:500; letter-spacing:-.05em; font-size:clamp(50px, 7vw, 92px); line-height:1; }
+.precio small { font:600 18px Figtree, sans-serif; letter-spacing:0 }
+.fundador ul { list-style:none; padding:0; margin:22px 0 28px }
+.fundador li { padding:12px 0; border-top:1px solid #24101933 }
+.fundador .boton { background:#241019; color:#fff; width:100% }
+.fundador .boton:hover { background:#000 }
+.fundador .nota { margin-top:12px }
+.fundador :focus-visible { outline-color:#241019 }
+
+/* ---------- Preguntas y pie ---------- */
+.dudas { padding-block:clamp(72px, 9vw, 120px); display:grid; grid-template-columns:minmax(0,1fr) minmax(0,1.6fr); gap:32px 80px }
+details { border-bottom:1px solid var(--linea) }
+details:first-child { border-top:1px solid var(--linea) }
+summary { padding:20px 0; font-weight:600; font-size:19px; cursor:pointer; list-style:none; display:flex; justify-content:space-between; gap:20px }
+summary::-webkit-details-marker { display:none }
+summary::after { content:"+"; font-size:26px; line-height:1; color:var(--acento) }
+details[open] summary::after { content:"−" }
+details p { color:var(--suave); padding-bottom:22px; max-width:40em }
+footer { border-top:1px solid var(--linea); padding-block:28px 40px; color:var(--suave); font-size:15px }
+footer .ancho { display:flex; flex-wrap:wrap; gap:8px 32px; justify-content:space-between }
+footer a { color:var(--texto) }
+
+#aviso { position:fixed; z-index:9; left:50%; bottom:22px; translate:-50% 0; width:max-content; max-width:calc(100% - 32px); padding:14px 20px; border-radius:18px; background:#fff; color:#241019; font-weight:600; box-shadow:0 12px 40px #0008; visibility:hidden; opacity:0; transition:opacity .2s }
+#aviso.ver { visibility:visible; opacity:1 }
+
+@media (max-width:860px) {
+  .portada { min-height:0 }
+  .contador { top:276px; bottom:auto; left:20px; right:20px; width:auto; text-align:center }
+  .contador b { font-size:18px }
+  .portada .texto { padding-block:254px 64px; gap:18px; justify-content:flex-start }
+  .contador span { font-size:14px }
+  .rubros { order:1 }
+  .accion, .accion .boton { width:100% }
+  .accion .nota { text-align:center; justify-self:center }
+  .demo, .fundador .ancho, .dudas { grid-template-columns:minmax(0,1fr) }
+  .telefono { width:100%; max-width:400px; margin-inline:auto }
+  .opcion { grid-template-columns:minmax(0,1fr) }
+  .opcion i { text-align:left }
+  .opcion i:empty { display:none }
+}
+@media (prefers-reduced-motion:reduce) { html { scroll-behavior:auto } :root, .barra i { transition:none } }
+</style>
+</head>
+<body>
+
+<header class="portada" id="inicio">
+  <canvas id="objeto" aria-hidden="true"></canvas>
+  <nav class="ancho">
+    <a class="marca" href="#inicio">Rendered Co.</a>
+    <a class="ir" href="#fundador">Acceso fundador</a>
+  </nav>
+  <div class="texto ancho">
+    <h1>¿Quién falta por pagar en <span data-t="lugar">tu academia de baile</span>?</h1>
+    <p class="bajada">Una app simple para saber quién pagó la mensualidad y quién no. El recordatorio de WhatsApp ya viene escrito.</p>
+    <div class="rubros" role="group" aria-label="Elige tu tipo de negocio">
+      <button data-rubro="baile" aria-pressed="true">Baile</button>
+      <button data-rubro="gimnasio" aria-pressed="false">Gimnasio</button>
+      <button data-rubro="natacion" aria-pressed="false">Natación</button>
+    </div>
+    <div class="accion">
+      <a class="boton" data-dm href="https://ig.me/m/rend.eredco">Quiero mi primer mes gratis</a>
+      <p class="nota">En desarrollo. Escríbenos por Instagram para entrar primero.</p>
+    </div>
+  </div>
+  <div class="contador" id="contador"><b></b><span></span></div>
+  <div id="globo" aria-hidden="true"></div>
+</header>
+
+<main>
+  <section class="demo ancho" id="demo">
+    <div>
+      <h2>Abres la lista y ya sabes a quién escribirle</h2>
+      <p class="bajada">Prueba con el ejemplo: toca “Recordar” y después registra el pago.</p>
+      <ul class="usos">
+        <li><b>Ves quién falta</b><span>Cuánto debe cada uno y desde cuándo, sin revisar el cuaderno ni las transferencias.</span></li>
+        <li><b>Recuerdas sin pensar qué decir</b><span>Se abre WhatsApp con el nombre, el monto y el mensaje listos. Tú decides si lo envías.</span></li>
+        <li><b>Registras el pago con un toque</b><span>Efectivo o transferencia. El total del mes se actualiza solo.</span></li>
+      </ul>
+    </div>
+    <div>
+      <div class="telefono"><div class="pantalla">
+        <div class="cab">
+          <strong id="cobrado"></strong>
+          <div class="barra"><i id="avance"></i></div>
+          <small><span id="faltan"></span><span id="total"></span></small>
+        </div>
+        <div class="filtro" role="group" aria-label="Filtrar la lista">
+          <button data-filtro="todos" aria-pressed="true">Todos</button>
+          <button data-filtro="faltan" aria-pressed="false">Faltan pagar</button>
+        </div>
+        <ul class="lista" id="lista"></ul>
+      </div></div>
+      <p class="nota pie">Ejemplo con datos inventados. Así va a funcionar la app.</p>
+    </div>
+  </section>
+
+  <section class="adapta" id="adapta">
+    <div class="ancho">
+      <h2>¿No tienes una academia de baile? También es para ti</h2>
+      <p class="bajada">Si cobras todos los meses, te sirve. Eliges tu tipo de negocio y la app usa tus palabras.</p>
+      <div>
+        <button class="opcion" data-rubro="baile"><b>Academia de baile</b><span>Alumnos por clase: salsa, ballet, urbano</span><i></i></button>
+        <button class="opcion" data-rubro="gimnasio"><b>Gimnasio chico</b><span>Socios por plan: libre, tres veces por semana</span><i></i></button>
+        <button class="opcion" data-rubro="natacion"><b>Escuela de natación</b><span>Alumnos por horario: niños, adultos, principiantes</span><i></i></button>
+        <div class="opcion fija"><b>Otro lugar</b><span>Artes marciales, yoga, escuela de fútbol, clases de música. Cuéntanos cuál es el tuyo.</span><i></i></div>
+      </div>
+      <p class="bajada limite">Hace una sola cosa: llevar las mensualidades. No controla la entrada ni reserva turnos, y no toca tu dinero: te siguen pagando como siempre.</p>
+    </div>
+  </section>
+
+  <section class="fundador" id="fundador">
+    <div class="ancho">
+      <div>
+        <h2>Los primeros 15 pagan la mitad durante 6 meses</h2>
+        <p class="bajada">La app todavía se está construyendo. Los fundadores la prueban antes que nadie y nos dicen qué les falta en el día a día.</p>
+      </div>
+      <div>
+        <p class="precio">USD 9 <small>por mes</small></p>
+        <ul>
+          <li>El primer mes es gratis para todos y no pedimos tarjeta</li>
+          <li>Los 6 meses siguientes, los primeros 15 pagan USD 9</li>
+          <li>Después, y para el resto, cuesta USD 18 por mes</li>
+          <li>Si no te sirve, no sigues y listo</li>
+        </ul>
+        <a class="boton" data-dm href="https://ig.me/m/rend.eredco">Quiero mi primer mes gratis</a>
+        <p class="nota">Se abre Instagram con el mensaje ya copiado. Pégalo y envíalo.</p>
+      </div>
+    </div>
+  </section>
+
+  <section class="dudas ancho">
+    <h2>Antes de escribirnos</h2>
+    <div>
+      <details open><summary>¿Ya la puedo usar?</summary><p>Todavía no. Si nos escribes ahora, te avisamos cuando esté lista y empiezas con el mes gratis. Si estás entre los primeros 15, también te guardamos el descuento. No pagas nada por anotarte.</p></details>
+      <details><summary>¿Los recordatorios se envían solos?</summary><p>No. La app escribe el mensaje y abre WhatsApp; tú tocas enviar. Sale desde tu número de siempre.</p></details>
+      <details><summary>¿Tengo que instalar algo?</summary><p>No. Va a funcionar desde el navegador, en el celular y en la computadora.</p></details>
+      <details><summary>Tengo todo en un cuaderno. ¿Es mucho trabajo pasarlo?</summary><p>Por cada persona cargas nombre, teléfono, monto y día de pago. Lo haces una vez y el mes siguiente la lista ya está armada.</p></details>
+    </div>
+  </section>
+</main>
+
+<footer><div class="ancho">
+  <span>Rendered Co. Hecho por Tomás, estudiante de Ingeniería en Sistemas.</span>
+  <a href="https://www.instagram.com/rend.eredco/">@rend.eredco en Instagram</a>
+</div></footer>
+<div id="aviso" role="status"></div>
+
+<script>
+{
+const $ = s => document.querySelector(s), $$ = s => [...document.querySelectorAll(s)];
+const quieto = matchMedia("(prefers-reduced-motion: reduce)").matches;
+
+/* =====================================================================
+   1. DATOS POR RUBRO
+   Para anunciar a otro rubro, usa el mismo link con ?rubro=gimnasio
+   o ?rubro=natacion: la página abre directamente con ese texto y color.
+   ===================================================================== */
+const RUBROS = {
+  baile:    { lugar:"tu academia de baile", uno:"alumno", muchos:"alumnos", pieza:"espejo", color:"rosados", concepto:"la mensualidad de",
+              grupos:["Salsa","Ballet","Urbano","Salsa","Contemporáneo","Ballet"], montos:[400,450,400,400,500,450],
+              oscuro:[58,20,44], medio:[196,112,134], luz:[255,232,216], banda:[196,112,134], alerta:[255,60,128] },
+  gimnasio: { lugar:"tu gimnasio", uno:"socio", muchos:"socios", pieza:"cuadrito", color:"naranjas", concepto:"el plan",
+              grupos:["Libre","3 por semana","Libre","Mañanas","3 por semana","Libre"], montos:[500,350,500,300,350,500],
+              oscuro:[40,34,28], medio:[134,120,104], luz:[255,240,212], banda:[134,120,104], alerta:[255,118,30] },
+  natacion: { lugar:"tu escuela de natación", uno:"alumno", muchos:"alumnos", pieza:"cuadrito", color:"rojos", concepto:"la mensualidad de",
+              grupos:["Niños","Adultos","Principiantes","Niños","Adultos","Niños"], montos:[450,500,450,450,500,450],
+              oscuro:[16,74,98], medio:[118,190,206], luz:[240,255,255], banda:[20,120,160], alerta:[255,96,80] }
+};
+const NOMBRES = ["Camila R.","Andrés M.","Lucía P.","Mateo G.","Valentina S.","Diego T."];
+const VENCIO  = ["Venció hace 5 días","","Venció hace 2 días","","Vence hoy",""];
+let rubro = "baile";
+
+const contar = (evento, titulo) => window.goatcounter?.count?.({ path:evento, title:titulo, event:true });
+
+/* =====================================================================
+   2. DEMO DE LA LISTA
+   ===================================================================== */
+let pagados = [false,true,false,true,false,true], abierto = -1, filtro = "todos", demoContada = false;
+const plata = n => "$" + String(n).replace(/\B(?=(\d{3})+$)/g, ".");
+
+function dibujarLista() {
+  const r = RUBROS[rubro], total = r.montos.reduce((a,b) => a+b, 0);
+  const suma = r.montos.reduce((a,m,i) => a + (pagados[i] ? m : 0), 0), faltan = pagados.filter(p => !p).length;
+  $("#cobrado").textContent = plata(suma) + " cobrados";
+  $("#avance").style.width = suma/total*100 + "%";
+  $("#faltan").textContent = faltan ? `${faltan} ${faltan === 1 ? r.uno : r.muchos} sin pagar` : "Todos al día";
+  $("#total").textContent = `de ${plata(total)} este mes`;
+  const filas = NOMBRES.map((nombre,i) => {
+    if (filtro === "faltan" && pagados[i]) return "";
+    const corto = nombre.split(" ")[0], ab = abierto === i;
+    return `<li><div class="fila"><div><b>${nombre}</b><span>${r.grupos[i]}, ${plata(r.montos[i])}${pagados[i] || !VENCIO[i] ? "" : "<br>" + VENCIO[i]}</span></div>` +
+      (pagados[i] ? `<span class="pago">Pagó</span>` : `<button data-abrir="${i}" aria-expanded="${ab}" aria-label="${ab ? "Cerrar" : "Recordar a " + corto}">${ab ? "Cerrar" : "Recordar"}</button>`) + `</div>` +
+      (ab ? `<div class="recordar"><p>Hola, ${corto}. Te recordamos que ${r.concepto} ${r.grupos[i]} de este mes (${plata(r.montos[i])}) está pendiente. ¡Gracias!</p>
+             <small>En la app, este mensaje se abre en WhatsApp.</small><button data-pagar="${i}">Registrar pago</button></div>` : "") + `</li>`;
+  }).join("");
+  $("#lista").innerHTML = filas || `<li class="vacio">Nadie debe este mes.<br><button class="boton" data-reiniciar>Empezar de nuevo</button></li>`;
+}
+$("#lista").addEventListener("click", e => {
+  const b = e.target.closest("button"); if (!b) return;
+  if (!demoContada) { demoContada = true; contar("cuotas-demo", "Usó la demo"); }
+  let foco = null;
+  if (b.dataset.abrir)  { const i = +b.dataset.abrir; abierto = abierto === i ? -1 : i; foco = `[data-abrir="${i}"]`; }
+  if (b.dataset.pagar)  { pagados[+b.dataset.pagar] = true; abierto = -1; foco = "[data-abrir],[data-reiniciar]"; }
+  if ("reiniciar" in b.dataset) { pagados = [false,true,false,true,false,true]; foco = "[data-abrir]"; }
+  dibujarLista();
+  $("#lista").querySelector(foco)?.focus({ preventScroll:true });
+});
+$$("[data-filtro]").forEach(b => b.addEventListener("click", () => {
+  filtro = b.dataset.filtro; abierto = -1;
+  $$("[data-filtro]").forEach(x => x.setAttribute("aria-pressed", x === b));
+  dibujarLista();
+}));
+
+/* =====================================================================
+   3. OBJETO DE LA PORTADA
+   Está hecho de cuadraditos espejados. Cada forma es una lista de
+   cuadraditos; al cambiar de rubro, cada uno viaja a su nuevo lugar.
+   ===================================================================== */
+const lienzo = $("#objeto"), ctx = lienzo.getContext("2d");
+const TAU = Math.PI*2, { sin, cos, max, min, round, hypot } = Math;
+
+// Un cuadradito: centro p, y dos vectores (a, b) que marcan su medio ancho y medio alto
+function esfera(R, cy, filas) {
+  const l = [], paso = Math.PI/filas;
+  for (let f = 0; f < filas; f++) {
+    const lat = -Math.PI/2 + (f+.5)*paso, n = max(3, round(TAU*cos(lat)/paso));
+    for (let i = 0; i < n; i++) {
+      const g = i/n*TAU, w = R*cos(lat)*Math.PI/n*.9, h = R*paso/2*.9;
+      l.push({ p:[R*cos(lat)*sin(g), cy+R*sin(lat), R*cos(lat)*cos(g)], a:[cos(g)*w,0,-sin(g)*w], b:[-sin(lat)*sin(g)*h, cos(lat)*h, -sin(lat)*cos(g)*h], banda:0 });
+    }
+  }
+  return l;
+}
+// Un tubo que sigue un camino en el plano XY (sirve para la manija y el salvavidas)
+function tubo(camino, desde, hasta, pasos, radio, lados, bandas) {
+  const l = [];
+  for (let i = 0; i < pasos; i++) {
+    const t = desde + (i+.5)/pasos*(hasta-desde), e = (hasta-desde)/pasos/2;
+    const c = camino(t), c0 = camino(t-e), c1 = camino(t+e), d = [c1[0]-c0[0], c1[1]-c0[1]], m = hypot(...d), nx = d[1]/m, ny = -d[0]/m;
+    for (let j = 0; j < lados; j++) {
+      const g = j/lados*TAU, k = m/2*.9*(1 + (bandas ? cos(g)*radio/.7 : 0)), h = radio*Math.PI/lados*.9;
+      l.push({ p:[c[0]+nx*cos(g)*radio, c[1]+ny*cos(g)*radio, sin(g)*radio], a:[d[0]/m*k, d[1]/m*k, 0], b:[-nx*sin(g)*h, -ny*sin(g)*h, cos(g)*h],
+               banda: bandas && Math.floor(i/pasos*8)%2 ? 1 : 0 });
+    }
+  }
+  return l;
+}
+const FORMAS = {
+  baile:    esfera(1, 0, 19),
+  gimnasio: [...esfera(.76, -.3, 16).map(q => (q.p[1] = max(q.p[1], -.93), q)), ...tubo(t => [cos(t)*.52, .22 + sin(t)*.68], -.1, Math.PI+.1, 18, .15, 10)],
+  natacion: tubo(t => [cos(t)*.72, sin(t)*.72], 0, TAU, 40, .28, 14, true)
+};
+const N = max(...Object.values(FORMAS).map(f => f.length));
+for (const k in FORMAS) FORMAS[k] = Array.from({ length:N }, (_, i) => FORMAS[k][Math.floor(i*FORMAS[k].length/N)]);
+
+// Números "al azar" fijos, para que siempre se vea igual
+let semilla = 7; const azar = () => (semilla = semilla*16807 % 2147483647) / 2147483647;
+const piezas = Array.from({ length:N }, () => ({ jx:(azar()-.5)*.3, jy:(azar()-.5)*.3, demora:azar()*.45, destello:0, debe:false }));
+const PAGARON = ["Camila","Andrés","Lucía","Mateo","Valentina","Diego","Sofía","Julián","Renata","Bruno","Elena","Tomás"];
+function ponerDeudas() { for (let i = 0; i < 12; i++) piezas[Math.floor((i+.5)/12*N*.82 + N*.09 + (i*37)%11)].debe = true; }
+ponerDeudas();
+
+// Manchas de luz que se proyectan en el fondo
+const manchas = Array.from({ length:46 }, () => ({ g:azar()*TAU, y:azar(), r:.5+azar()*.9, v:.6+azar()*.6 }));
+function sprite(color, borde = .35, centro = .35) {
+  const c = document.createElement("canvas"); c.width = c.height = 64; const x = c.getContext("2d"), d = x.createRadialGradient(32,32,0,32,32,32);
+  d.addColorStop(0, `rgba(${color},1)`); d.addColorStop(borde, `rgba(${color},${centro})`); d.addColorStop(1, `rgba(${color},0)`);
+  x.fillStyle = d; x.fillRect(0,0,64,64); return c;
+}
+const BRILLO = {}; for (const k in RUBROS) BRILLO[k] = { alerta:sprite(RUBROS[k].alerta), luz:sprite(RUBROS[k].luz), mancha:sprite(RUBROS[k].alerta, .7, .75) };
+
+let W = 0, H = 0, cx = 0, cy = 0, R = 0, giro = .4, impulso = 0, inclina = 0, meta = 0;
+let desde = "baile", cambio = 1, antes = 0, visible = true, enPantalla = [], arrastre = null, reinicio = 0;
+
+function medir() {
+  const c = lienzo.getBoundingClientRect(), dpr = min(devicePixelRatio || 1, 2);
+  W = c.width; H = c.height; lienzo.width = W*dpr; lienzo.height = H*dpr; ctx.setTransform(dpr,0,0,dpr,0,0);
+  if (innerWidth <= 860) { R = min(W*.26, 96); cx = W/2; cy = 170; }
+  else { R = min(W*.18, H*.315, 260); cx = min(W*.785, W/2+375); cy = H*.44; }
+  if (quieto) dibujar(0);
+}
+const mezcla = (a,b,t) => a + (b-a)*t;
+const LUCES = [[-.55,.62,.56,14,1],[.75,.25,.6,9,.75],[.1,-.75,.65,7,.4],[-.8,-.2,.55,18,.6]];
+
+function dibujar(dt) {
+  const A = RUBROS[desde], B = RUBROS[rubro], FA = FORMAS[desde], FB = FORMAS[rubro];
+  ctx.clearRect(0,0,W,H);
+  const q = min(1, cambio);
+
+  // luz de fondo y manchas
+  ctx.globalAlpha = .17; ctx.drawImage(BRILLO[rubro].alerta, cx-R*2.6, cy-R*2.6, R*5.2, R*5.2);
+  for (const m of manchas) {
+    const g = m.g + giro*m.v, z = cos(g); if (z < -.2) continue;
+    const x = cx + sin(g)*W*.8, y = m.y*H, s = m.r*(9 + 9*Math.abs(sin(g)));
+    ctx.globalAlpha = .26*min(1,(z+.2)*2); ctx.drawImage(BRILLO[rubro].mancha, x-s*1.3, y-s, s*2.6, s*2);
+  }
+  ctx.globalAlpha = 1;
+
+  // hilo del techo (solo la bola de espejos cuelga)
+  const hilo = (desde === "baile" ? 1-q : 0) + (rubro === "baile" ? q : 0);
+  if (hilo > 0) { ctx.globalAlpha = min(1,hilo)*.6; ctx.strokeStyle = `rgb(${B.medio})`; ctx.lineWidth = 2; ctx.beginPath(); ctx.moveTo(cx,0); ctx.lineTo(cx,cy-R); ctx.stroke(); ctx.globalAlpha = 1; }
+
+  const sg = sin(giro), cg = cos(giro), incl = inclina + (rubro === "natacion" ? .3 : .16), si = sin(incl), ci = cos(incl);
+  const rotar = v => { const x = v[0]*cg + v[2]*sg, z = -v[0]*sg + v[2]*cg; return [x, v[1]*ci - z*si, v[1]*si + z*ci]; };
+  const lista = [];
+  for (let i = 0; i < N; i++) {
+    const P = piezas[i], f = FA[i], g = FB[i];
+    let t = min(1, max(0, (cambio*1.45 - P.demora))); t = t*t*(3-2*t);
+    const v = k => rotar([mezcla(f[k][0],g[k][0],t), mezcla(f[k][1],g[k][1],t), mezcla(f[k][2],g[k][2],t)]);
+    const p = v("p"), a = v("a"), b = v("b"), s = 1 + sin(t*Math.PI)*.45;           // en el viaje se abren un poco
+    let nx = a[1]*b[2]-a[2]*b[1], ny = a[2]*b[0]-a[0]*b[2], nz = a[0]*b[1]-a[1]*b[0]; const m = hypot(nx,ny,nz) || 1;
+    nx/=m; ny/=m; nz/=m;
+    P.destello = max(0, P.destello - dt*1.1);
+    lista.push({ i, p, a, b, s, nx, ny, nz, t, f, g });
+  }
+  lista.sort((u,w) => u.p[2]-w.p[2]);
+  enPantalla = [];
+  for (const o of lista) {
+    const P = piezas[o.i], viaja = o.t > .02 && o.t < .98;
+    if (o.nz < 0 && !viaja) continue;                                               // mira hacia atrás: no se ve
+    const persp = 3.6/(3.6-o.p[2]), X = cx + o.p[0]*o.s*R*persp, Y = cy - o.p[1]*o.s*R*persp, e = R*persp;
+    // reflejo: hacia dónde rebota la mirada en este espejo
+    const nx = o.nx+P.jx, ny = o.ny+P.jy, nz = Math.abs(o.nz), rx = 2*nz*nx, ry = 2*nz*ny, rz = 2*nz*nz-1;
+    let l = .12 + .3*max(0, ny*.6+nz*.4);
+    for (const L of LUCES) l += Math.pow(max(0, rx*L[0]+ry*L[1]+rz*L[2]), L[3])*L[4];
+    let col;
+    if (P.debe) col = B.alerta.map(c => c*(.75 + .25*nz));
+    else {
+      l = min(1.15, l + P.destello);
+      const banda = mezcla(o.f.banda, o.g.banda, o.t);
+      col = [0,1,2].map(c => { const os = mezcla(A.oscuro[c],B.oscuro[c],o.t), me = mezcla(mezcla(A.medio[c],B.medio[c],o.t), B.banda[c], banda), lu = mezcla(mezcla(A.luz[c],B.luz[c],o.t), B.medio[c], banda*.6);
+        return l < .5 ? mezcla(os,me,l*2) : mezcla(me,lu,min(1,(l-.5)*2)); });
+    }
+    ctx.fillStyle = `rgb(${col[0]|0},${col[1]|0},${col[2]|0})`;
+    const ax = o.a[0]*e, ay = -o.a[1]*e, bx = o.b[0]*e, by = -o.b[1]*e;
+    ctx.beginPath(); ctx.moveTo(X-ax-bx,Y-ay-by); ctx.lineTo(X+ax-bx,Y+ay-by); ctx.lineTo(X+ax+bx,Y+ay+by); ctx.lineTo(X-ax+bx,Y-ay+by); ctx.fill();
+    if (P.debe) { const s = R*.2; ctx.globalAlpha = .7*nz; ctx.drawImage(BRILLO[rubro].alerta, X-s, Y-s, s*2, s*2); ctx.globalAlpha = 1; if (o.nz > .15) enPantalla.push({ i:o.i, X, Y }); }
+    else if (P.destello > .02 || l > 1.02) { const s = R*(.1 + .5*P.destello); ctx.globalAlpha = min(1, .55+P.destello); ctx.drawImage(BRILLO[rubro].luz, X-s, Y-s, s*2, s*2); ctx.globalAlpha = 1; }
+  }
+}
+function cuadro(ahora) {
+  const dt = min(.05, (ahora-antes)/1000 || 0); antes = ahora;
+  if (visible) {
+    if (!arrastre) giro += dt*.28 + impulso; impulso *= .94; inclina += (meta-inclina)*.05;
+    if (cambio < 1) cambio = min(1, cambio + dt/1.25);
+    dibujar(dt);
+  }
+  requestAnimationFrame(cuadro);
+}
+
+function textoContador() {
+  const n = piezas.filter(p => p.debe).length, r = RUBROS[rubro], c = $("#contador");
+  c.classList.toggle("listo", !n);
+  c.children[0].textContent = n ? `${n} sin pagar` : "Todos al día";
+  c.children[1].textContent = n ? `Cada ${r.pieza} es un ${r.uno}. Toca los ${r.color}.` : "Así se ve un mes cobrado.";
+}
+function globo(texto, x, y) {
+  const g = $("#globo"); g.textContent = texto;
+  const px = min(W-g.offsetWidth-12, max(12, x-g.offsetWidth/2));
+  g.animate([{ opacity:0, transform:`translate(${px}px,${y-34}px)` }, { opacity:1, transform:`translate(${px}px,${y-52}px)`, offset:.15 }, { opacity:1, transform:`translate(${px}px,${y-56}px)`, offset:.75 }, { opacity:0, transform:`translate(${px}px,${y-64}px)` }], { duration:1500 });
+}
+function tocar(x, y) {
+  const cerca = enPantalla.map(o => ({ ...o, d:hypot(o.X-x, o.Y-y) })).sort((a,b) => a.d-b.d)[0];
+  if (!cerca || cerca.d > 36) return;
+  piezas[cerca.i].debe = false; piezas[cerca.i].destello = 1;
+  const quedan = piezas.filter(p => p.debe).length;
+  globo(PAGARON[11-quedan] + " pagó", cerca.X, cerca.Y); textoContador();
+  if (!quedan) { piezas.forEach(p => p.destello = .4 + azar()*.6); clearTimeout(reinicio); reinicio = setTimeout(() => { ponerDeudas(); textoContador(); if (quieto) dibujar(0); }, 7000); }
+  if (quieto) dibujar(9);
+}
+lienzo.addEventListener("pointerdown", e => { arrastre = { x:e.clientX, y:e.clientY, u:e.clientX, mov:0 }; lienzo.setPointerCapture(e.pointerId); });
+lienzo.addEventListener("pointermove", e => {
+  const c = lienzo.getBoundingClientRect();
+  if (e.pointerType === "mouse") meta = ((e.clientY-c.top)/H-.45)*.5;
+  if (arrastre) { const d = e.clientX-arrastre.u; arrastre.u = e.clientX; arrastre.mov += Math.abs(d); giro += d/R*.8; impulso = d/R*.25; if (quieto) dibujar(0); }
+  else if (e.pointerType === "mouse") lienzo.style.cursor = enPantalla.some(o => hypot(o.X-e.clientX+c.left, o.Y-e.clientY+c.top) < 30) ? "pointer" : "";
+});
+lienzo.addEventListener("pointerup", e => { const c = lienzo.getBoundingClientRect(); if (arrastre && arrastre.mov < 8 && Math.abs(e.clientY-arrastre.y) < 8) tocar(e.clientX-c.left, e.clientY-c.top); arrastre = null; });
+lienzo.addEventListener("pointercancel", () => arrastre = null);
+new IntersectionObserver(l => visible = l[0].isIntersecting).observe(lienzo);
+new ResizeObserver(medir).observe(lienzo);
+
+/* =====================================================================
+   4. CAMBIO DE RUBRO
+   ===================================================================== */
+function elegir(nuevo) {
+  if (nuevo !== rubro) { desde = rubro; rubro = nuevo; cambio = quieto ? 1 : 0; }
+  document.documentElement.dataset.rubro = rubro;
+  $$("[data-t=lugar]").forEach(x => x.textContent = RUBROS[rubro].lugar);
+  $$("button[data-rubro]").forEach(b => {
+    const si = b.dataset.rubro === rubro; b.setAttribute("aria-pressed", si);
+    if (b.matches(".opcion")) b.querySelector("i").textContent = si ? "Lo estás viendo" : "Ver la página así";
+  });
+  document.querySelector("meta[name=theme-color]").content = { baile:"#1d0716", gimnasio:"#17130f", natacion:"#03202f" }[rubro];
+  abierto = -1; dibujarLista(); textoContador(); if (quieto) dibujar(0);
+}
+$$("button[data-rubro]").forEach(b => b.addEventListener("click", () => {
+  if (b.dataset.rubro !== rubro) contar("cuotas-rubro-" + b.dataset.rubro, "Eligió rubro");
+  elegir(b.dataset.rubro);
+  if (b.matches(".opcion")) $("#inicio").scrollIntoView();
+}));
+
+/* =====================================================================
+   5. BOTONES A INSTAGRAM
+   Instagram no deja precargar el texto, así que lo copiamos.
+   ===================================================================== */
+$$("[data-dm]").forEach(a => {
+  a.target = "_blank"; a.rel = "noopener";
+  a.addEventListener("click", () => {
+    contar("cuotas-dm", "Tocó escribir por Instagram (" + rubro + ")");
+    const avisar = t => { const x = $("#aviso"); x.textContent = t; x.classList.add("ver"); setTimeout(() => x.classList.remove("ver"), 7000); };
+    const msj = `Hola, vi la página de las mensualidades. Tengo ${RUBROS[rubro].lugar.replace("tu ", rubro === "gimnasio" ? "un " : "una ")} y quiero el primer mes gratis.`;
+    const manual = () => avisar("Escríbenos “quiero el primer mes gratis” en el chat de Instagram.");
+    if (navigator.clipboard) navigator.clipboard.writeText(msj).then(() => avisar("Mensaje copiado. Pégalo en el chat de Instagram y envíalo."), manual); else manual();
+  });
+});
+
+const pedido = new URLSearchParams(location.search).get("rubro");
+if (Object.hasOwn(RUBROS, pedido ?? "")) { desde = rubro = pedido; }
+elegir(rubro); medir();
+if (!quieto) requestAnimationFrame(cuadro);
+}
+</script>
+</body>
+</html>
