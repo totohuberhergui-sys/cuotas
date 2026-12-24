@@ -65,7 +65,7 @@ nav a { pointer-events:auto; text-decoration:none; color:var(--texto) }
 .ir { font-weight:600; font-size:15px; padding:10px 18px; border-radius:99px; border:1px solid var(--linea); background:var(--panel) }
 .portada .texto { position:relative; flex:1; display:flex; flex-direction:column; justify-content:center; align-items:flex-start; gap:24px; padding-block:24px 56px; pointer-events:none }
 .portada .texto a, .portada .texto button { pointer-events:auto }
-h1 { font-size:clamp(33px, 4.3vw, 60px); max-width:11.5em }
+h1 { font-size:clamp(30px, 4.3vw, 60px); max-width:11.5em }
 .portada .bajada { font-size:clamp(17px, 1.5vw, 20px); max-width:29em }
 .rubros { display:flex; flex-wrap:wrap; gap:4px; padding:5px; border-radius:26px; background:var(--panel); border:1px solid var(--linea) }
 .rubros button { min-height:44px; padding:8px 17px; border:0; border-radius:99px; background:none; font-weight:600; font-size:15px; color:var(--suave) }
@@ -154,9 +154,9 @@ footer a { color:var(--texto) }
 
 @media (max-width:860px) {
   .portada { min-height:0 }
-  .contador { top:276px; bottom:auto; left:20px; right:20px; width:auto; text-align:center }
+  .contador { top:256px; bottom:auto; left:20px; right:20px; width:auto; text-align:center }
   .contador b { font-size:18px }
-  .portada .texto { padding-block:254px 64px; gap:18px; justify-content:flex-start }
+  .portada .texto { padding-block:232px 64px; gap:18px; justify-content:flex-start }
   .contador span { font-size:14px }
   .rubros { order:1 }
   .accion, .accion .boton { width:100% }
@@ -179,7 +179,7 @@ footer a { color:var(--texto) }
     <a class="ir" href="#fundador">Acceso fundador</a>
   </nav>
   <div class="texto ancho">
-    <h1>¿Quién falta por pagar en <span data-t="lugar">tu academia de baile</span>?</h1>
+    <h1>Cobra las mensualidades de <span data-t="lugar">tu academia</span> sin perseguir a nadie</h1>
     <p class="bajada">Una app simple para saber quién pagó la mensualidad y quién no. El recordatorio de WhatsApp ya viene escrito.</p>
     <div class="rubros" role="group" aria-label="Elige tu tipo de negocio">
       <button data-rubro="baile" aria-pressed="true">Baile</button>
@@ -285,13 +285,13 @@ const quieto = matchMedia("(prefers-reduced-motion: reduce)").matches;
    o ?rubro=natacion: la página abre directamente con ese texto y color.
    ===================================================================== */
 const RUBROS = {
-  baile:    { lugar:"tu academia de baile", uno:"alumno", muchos:"alumnos", pieza:"espejo", color:"rosados", concepto:"la mensualidad de",
+  baile:    { titulo:"tu academia", lugar:"tu academia de baile", uno:"alumno", muchos:"alumnos", pieza:"espejo", color:"rosados", concepto:"la mensualidad de",
               grupos:["Salsa","Ballet","Urbano","Salsa","Contemporáneo","Ballet"], montos:[400,450,400,400,500,450],
               oscuro:[58,20,44], medio:[196,112,134], luz:[255,232,216], banda:[196,112,134], alerta:[255,60,128] },
-  gimnasio: { lugar:"tu gimnasio", uno:"socio", muchos:"socios", pieza:"cuadrito", color:"naranjas", concepto:"el plan",
+  gimnasio: { titulo:"tu gimnasio", lugar:"tu gimnasio", uno:"socio", muchos:"socios", pieza:"cuadrito", color:"naranjas", concepto:"el plan",
               grupos:["Libre","3 por semana","Libre","Mañanas","3 por semana","Libre"], montos:[500,350,500,300,350,500],
               oscuro:[40,34,28], medio:[134,120,104], luz:[255,240,212], banda:[134,120,104], alerta:[255,118,30] },
-  natacion: { lugar:"tu escuela de natación", uno:"alumno", muchos:"alumnos", pieza:"cuadrito", color:"rojos", concepto:"la mensualidad de",
+  natacion: { titulo:"tu escuela de natación", lugar:"tu escuela de natación", uno:"alumno", muchos:"alumnos", pieza:"cuadrito", color:"rojos", concepto:"la mensualidad de",
               grupos:["Niños","Adultos","Principiantes","Niños","Adultos","Niños"], montos:[450,500,450,450,500,450],
               oscuro:[16,74,98], medio:[118,190,206], luz:[240,255,255], banda:[20,120,160], alerta:[255,96,80] }
 };
@@ -404,7 +404,7 @@ let desde = "baile", cambio = 1, antes = 0, visible = true, enPantalla = [], arr
 function medir() {
   const c = lienzo.getBoundingClientRect(), dpr = min(devicePixelRatio || 1, 2);
   W = c.width; H = c.height; lienzo.width = W*dpr; lienzo.height = H*dpr; ctx.setTransform(dpr,0,0,dpr,0,0);
-  if (innerWidth <= 860) { R = min(W*.26, 96); cx = W/2; cy = 170; }
+  if (innerWidth <= 860) { R = min(W*.23, 86); cx = W/2; cy = 160; }
   else { R = min(W*.18, H*.315, 260); cx = min(W*.785, W/2+375); cy = H*.44; }
   if (quieto) dibujar(0);
 }
@@ -515,7 +515,7 @@ new ResizeObserver(medir).observe(lienzo);
 function elegir(nuevo) {
   if (nuevo !== rubro) { desde = rubro; rubro = nuevo; cambio = quieto ? 1 : 0; }
   document.documentElement.dataset.rubro = rubro;
-  $$("[data-t=lugar]").forEach(x => x.textContent = RUBROS[rubro].lugar);
+  $$("[data-t=lugar]").forEach(x => x.textContent = RUBROS[rubro].titulo);
   $$("button[data-rubro]").forEach(b => {
     const si = b.dataset.rubro === rubro; b.setAttribute("aria-pressed", si);
     if (b.matches(".opcion")) b.querySelector("i").textContent = si ? "Lo estás viendo" : "Ver la página así";
