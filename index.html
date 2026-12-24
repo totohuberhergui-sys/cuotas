@@ -211,7 +211,7 @@ footer a { color:var(--texto) }
         <div class="cab">
           <strong id="cobrado"></strong>
           <div class="barra"><i id="avance"></i></div>
-          <small><span id="faltan"></span><span id="total"></span></small>
+          <small><span id="faltan"></span></small>
         </div>
         <div class="filtro" role="group" aria-label="Filtrar la lista">
           <button data-filtro="todos" aria-pressed="true">Todos</button>
@@ -312,8 +312,7 @@ function dibujarLista() {
   const suma = r.montos.reduce((a,m,i) => a + (pagados[i] ? m : 0), 0), faltan = pagados.filter(p => !p).length;
   $("#cobrado").textContent = plata(suma) + " cobrados";
   $("#avance").style.width = suma/total*100 + "%";
-  $("#faltan").textContent = faltan ? `${faltan} ${faltan === 1 ? r.uno : r.muchos} sin pagar` : "Todos al día";
-  $("#total").textContent = `de ${plata(total)} este mes`;
+  $("#faltan").textContent = faltan ? `Faltan ${plata(total-suma)} de ${faltan} ${faltan === 1 ? r.uno : r.muchos}` : "Todos al día";
   const filas = NOMBRES.map((nombre,i) => {
     if (filtro === "faltan" && pagados[i]) return "";
     const corto = nombre.split(" ")[0], ab = abierto === i;
